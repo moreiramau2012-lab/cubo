@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+</head>
+<body>
+    
+</body>
+</html><!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Timer Cubo Mágico</title>
+
+<style>
+* {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+body {
+    font-family: 'Courier New', monospace;
+    background: #111;
+    color: #eee;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    overflow: hidden;
+}
+
+#timer {
+    font-size: 80px;
+    font-weight: bold;
+    letter-spacing: 3px;
+    transition: 0.2s;
+}
+
+select {
+    margin-top: 20px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: #333;
+    color: white;
+    border: none;
+}
+
+#stats {
+    position: fixed;
+    bottom: 20px;
+    left: 20px;
+    background: #222;
+    padding: 15px;
+    border-radius: 12px;
+    max-width: 250px;
+    font-size: 14px;
+}
+
+ul {
+    list-style: none;
+    padding: 0;
+    margin: 10px 0;
+    max-height: 150px;
+    overflow-y: auto;
+}
+
+li {
+    background: #333;
+    margin: 4px 0;
+    padding: 6px;
+    border-radius: 6px;
+}
+
+.instructions {
+    margin-top: 15px;
+    color: #aaa;
+    text-align: center;
+}
+</style>
+</head>
+<body>
+
+<div id="timer">0.000</div>
+
+<select id="mode">
+    <option value="1x1">1x1</option>
+    <option value="2x2">2x2</option>
+    <option value="3x3">3x3</option>
+    <option value="4x4">4x4</option>
+    <option value="5x5">5x5</option>
+    <option value="Mirror">Mirror</option>
+    <option value="Cylinder">Cylinder</option>
+    <option value="Pyraminx">Pyraminx</option>
+    <option value="Skewb">Skewb</option>
+    <option value="Megaminx">Megaminx</option>
+</select>
+
+<p class="instructions">
+PC: segure espaço • Celular: segure o número
+</p>
+
+<div id="stats">
+    <strong>Últimos tempos</strong>
+    <ul id="timesList"></ul>
+    <div id="averageTime">Média: -</div>
+    <div id="bestTime">Melhor: -</div>
+</div>
+
+<audio id="recordSound" src="https://www.soundjay.com/button/beep-07.wav"></audio>
+
+<script>
+document.addEventListener("DOMContentLoaded", function(){
+
+let running=false;
+let inspection=false;
+let startTime=0;
+let interval;
+let inspectionStart=0;
+let inspectionInterval;
+let holdTimeout;
+const inspectionDuration=15000;
+
+const timerDisplay=document.getElementById("timer");
+const timesList=document.getElementById("timesList");
+const recordSound=document.getElementById("recordSound");
+const modeSelect=document.getElementById("mode");
+const averageTimeDisplay=document.getElementById("averageTime");
+const bestTimeDisplay=document.getElementById("bestTime");
+
+let currentMode=modeSelect.value;
+
+function formatTime(ms){
+    return (ms/1000).toFixed(3);
+}
+
+function startInspection(){
+    inspection=true;
+    inspectionStart=Date.now();
+
+    inspectionInterval=setInterval(()=>{
+        const remaining=inspectionDuration-(Date.now()-inspectionStart);
+
+        if(remaining<=0){
+            clearInterval(inspectionInterval);
+            startChrono();
+            return;
+        }
+
+        timerDisplay.textContent=formatTime(remaining);
+
+        if(remaining>10000) timerDisplay.style.color="lime";
+        else if(remaining>5000) timerDisplay.style.color="orange";
+        else timerDisplay.style.color="red";
+
+    },10);
+}
+
+function startChrono(){
+    inspection=false;
+    running=true;
+    timerDisplay.style.color="white";
+    startTime=Date.now();
+
+    interval=setInterval(()=>{
+        timerDisplay.textContent=formatTime(Date.now()-startTime);
+    },10);
+}
+
+function stopChrono(){
+    running=false;
+    clearInterval(interval);
+
+    const finalTime=Date.now()-startTime;
+    saveTime(finalTime);
+    loadTimes();
+
+    const data=JSON.parse(localStorage.getItem(currentMode))||[];
+    if(data.length>0 && finalTime===Math.min(...data)){
+        recordSound.play();
+    }
+}
+
+function saveTime(time){
+    let data=JSON.parse(localStorage.getItem(currentMode))||[];
+    data.push(time);
+    localStorage.setItem(currentMode,JSON.stringify(data));
+}
+
+function loadTimes(){
+    const data=JSON.parse(localStorage.getItem(currentMode))||[];
+    timesList.innerHTML="";
+
+    data.slice(-20).reverse().forEach(time=>{
+        const li=document.createElement("li");
+        li.textContent=formatTime(time)+"s";
+        timesList.appendChild(li);
+    });
+
+    if(data.length>0){
+        const avg=data.reduce((a,b)=>a+b,0)/data.length;
+        averageTimeDisplay.textContent="Média: "+formatTime(avg)+"s";
+        bestTimeDisplay.textContent="Melhor: "+formatTime(Math.min(...data))+"s";
+    } else {
+        averageTimeDisplay.textContent="Média: -";
+        bestTimeDisplay.textContent="Melhor: -";
+    }
+}
+
+/* PC */
+document.addEventListener("keydown",(e)=>{
+    if(e.code==="Space" && !running && !inspection){
+        e.preventDefault();
+        startInspection();
+    }
+});
+
+document.addEventListener("keyup",(e)=>{
+    if(e.code==="Space"){
+        if(inspection){
+            clearInterval(inspectionInterval);
+            startChrono();
+        } else if(running){
+            stopChrono();
+        }
+    }
+});
+
+/* Celular */
+timerDisplay.addEventListener("touchstart",(e)=>{
+    e.preventDefault();
+    if(running){
+        stopChrono();
+        return;
+    }
+    holdTimeout=setTimeout(()=>{
+        startInspection();
+    },300);
+});
+
+timerDisplay.addEventListener("touchend",(e)=>{
+    e.preventDefault();
+    clearTimeout(holdTimeout);
+    if(inspection){
+        clearInterval(inspectionInterval);
+        startChrono();
+    }
+});
+
+modeSelect.addEventListener("change",()=>{
+    if(running || inspection){
+        modeSelect.value=currentMode;
+        return;
+    }
+    currentMode=modeSelect.value;
+    timerDisplay.textContent="0.000";
+    timerDisplay.style.color="white";
+    loadTimes();
+});
+
+loadTimes();
+
+});
+</script>
+
+</body>
+</html>
